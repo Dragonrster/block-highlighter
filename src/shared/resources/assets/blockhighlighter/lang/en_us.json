@@ -1,0 +1,15 @@
+{
+  "key.category.blockhighlighter.main": "Block Highlighter",
+  "key.blockhighlighter.open_menu": "Open Block Highlighter Menu",
+  "key.blockhighlighter.cycle_effect": "Cycle Highlight Visual Effect",
+  "key.blockhighlighter.toggle": "Toggle Block Highlights",
+  "key.blockhighlighter.pin_look": "Pin / Unpin Looked-At Block",
+  "key.blockhighlighter.track_type": "Track / Untrack Looked-At Block Type",
+  "key.blockhighlighter.toggle_tracers": "Toggle Tracer Lines",
+  "key.blockhighlighter.toggle_labels": "Toggle Distance Labels",
+  "item.blockhighlighter.marker_wand": "Block Highlight Marker Wand",
+  "item.blockhighlighter.marker_wand.lore1": "Right-click a block to toggle a server-synced highlight pin",
+  "item.blockhighlighter.marker_wand.lore2": "Sneak + Right-click to cycle highlight color",
+  "modmenu.nameTranslation.blockhighlighter": "Block Highlighter",
+  "modmenu.descriptionTranslation.blockhighlighter": "Highlight specific blocks or coordinates through walls, even when buried."
+}

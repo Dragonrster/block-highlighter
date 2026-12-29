@@ -1,0 +1,37 @@
+{
+	"schemaVersion": 1,
+	"id": "blockhighlighter",
+	"version": "${version}",
+	"name": "Block Highlighter",
+	"description": "Highlight specific blocks or coordinates through walls, even when buried.",
+	"authors": [
+		"Dragonrster"
+	],
+	"contact": {
+		"homepage": "https://github.com/Dragonrster/block-highlighter",
+		"sources": "https://github.com/Dragonrster/block-highlighter"
+	},
+	"license": "MIT",
+	"icon": "assets/blockhighlighter/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.blockhighlighter.BlockHighlighterMod"
+		],
+		"client": [
+			"com.blockhighlighter.client.BlockHighlighterClient"
+		],
+		"modmenu": [
+			"com.blockhighlighter.client.ModMenuIntegration"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=${loader_min}",
+		"minecraft": "${mc_range}",
+		"java": ">=${java_min}",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

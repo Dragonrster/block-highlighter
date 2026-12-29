@@ -1,0 +1,223 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'maven-publish'
+}
+
+def targetMc = project.findProperty('mc') ?: project.property('default_mc')
+def versionPropsFile = file("versions/${targetMc}.properties")
+if (!versionPropsFile.exists()) {
+	throw new GradleException("Unknown target Minecraft version '${targetMc}'. Expected ${versionPropsFile}")
+}
+
+def vprops = new Properties()
+versionPropsFile.withReader('UTF-8') { reader ->
+	def text = reader.text
+	if (text.startsWith('\uFEFF')) {
+		text = text.substring(1)
+	}
+	vprops.load(new StringReader(text))
+}
+
+def mcVersion = vprops.getProperty('minecraft_version')
+def mcRange = vprops.getProperty('mc_range')
+def loaderVersion = vprops.getProperty('loader_version')
+def loaderMin = vprops.getProperty('loader_min')
+def fapiVersion = vprops.getProperty('fabric_api_version')
+def modmenuVersion = vprops.getProperty('modmenu_version')
+def javaVer = Integer.parseInt(vprops.getProperty('java_version'))
+def javaMin = vprops.getProperty('java_min')
+def isUnobfuscated = Boolean.parseBoolean(vprops.getProperty('unobfuscated', 'false'))
+def splitSources = Boolean.parseBoolean(vprops.getProperty('split_sources', 'true'))
+def sourceEra = vprops.getProperty('source_era')
+def overlayEra = vprops.getProperty('overlay_era', '')
+
+apply plugin: isUnobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+layout.buildDirectory.set(file("build/${mcVersion}"))
+
+version = "${project.property('mod_version')}+mc${mcVersion}"
+group = project.property('group')
+
+base {
+	archivesName = 'blockhighlighter'
+}
+
+repositories {
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/'
+	}
+	maven {
+		name = 'Nucleoid'
+		url = 'https://maven.nucleoid.xyz/'
+	}
+}
+
+def collectRelativePaths = { File rootDir ->
+	def set = new HashSet<String>()
+	if (rootDir != null && rootDir.exists()) {
+		def rootPath = rootDir.toPath()
+		rootDir.eachFileRecurse { f ->
+			if (f.isFile()) {
+				set.add(rootPath.relativize(f.toPath()).toString().replace('\\', '/'))
+			}
+		}
+	}
+	return set
+}
+
+def eraMainDir = file("src/mc/${sourceEra}/main/java")
+def eraClientDir = file("src/mc/${sourceEra}/client/java")
+def overlayMainDir = overlayEra ? file("src/mc/${overlayEra}/main/java") : null
+def overlayClientDir = overlayEra ? file("src/mc/${overlayEra}/client/java") : null
+def prepareMergedSrc = { String side, File baseDir, File overlayDir ->
+	if (overlayDir == null || !overlayDir.exists()) {
+		return baseDir
+	}
+	def mergedDir = file("build/${mcVersion}/merged-src/${side}")
+	if (mergedDir.exists()) {
+		mergedDir.deleteDir()
+	}
+	mergedDir.mkdirs()
+	copy {
+		from baseDir
+		into mergedDir
+	}
+	copy {
+		from overlayDir
+		into mergedDir
+		duplicatesStrategy = DuplicatesStrategy.INCLUDE
+	}
+	return mergedDir
+}
+
+def resolvedMainDir = prepareMergedSrc('main', eraMainDir, overlayMainDir)
+def resolvedClientDir = prepareMergedSrc('client', eraClientDir, overlayClientDir)
+
+loom {
+	if (splitSources) {
+		splitEnvironmentSourceSets()
+	}
+
+	mods {
+		"blockhighlighter" {
+			sourceSet sourceSets.main
+			if (splitSources) {
+				sourceSet sourceSets.client
+			}
+		}
+	}
+}
+
+sourceSets {
+	main {
+		java {
+			if (splitSources) {
+				srcDirs = ['src/shared/java', resolvedMainDir]
+			} else {
+				srcDirs = ['src/shared/java', resolvedMainDir, resolvedClientDir]
+			}
+		}
+		resources {
+			srcDirs = ['src/shared/resources']
+		}
+	}
+	if (splitSources) {
+		client {
+			java {
+				srcDirs = [resolvedClientDir]
+			}
+			resources {
+				srcDirs = []
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mcVersion}"
+	if (isUnobfuscated) {
+		implementation "net.fabricmc:fabric-loader:${loaderVersion}"
+		implementation "net.fabricmc.fabric-api:fabric-api:${fapiVersion}"
+		compileOnly("com.terraformersmc:modmenu:${modmenuVersion}") {
+			transitive = false
+		}
+	} else {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${loaderVersion}"
+		modImplementation "net.fabricmc.fabric-api:fabric-api:${fapiVersion}"
+		modCompileOnly("com.terraformersmc:modmenu:${modmenuVersion}") {
+			transitive = false
+		}
+	}
+}
+
+processResources {
+	inputs.property 'version', project.version
+	inputs.property 'mc_range', mcRange
+	inputs.property 'loader_min', loaderMin
+	inputs.property 'java_min', javaMin
+
+	filesMatching('fabric.mod.json') {
+		expand(
+			'version': project.version,
+			'mc_range': mcRange,
+			'loader_min': loaderMin,
+			'java_min': javaMin
+		)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = javaVer
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	def jv = JavaVersion.toVersion(javaVer)
+	sourceCompatibility = jv
+	targetCompatibility = jv
+}
+
+jar {
+	from('LICENSE') {
+		rename { "${it}_blockhighlighter" }
+	}
+}
+
+def finalJarTaskName = isUnobfuscated ? 'jar' : 'remapJar'
+
+tasks.register('collectDist') {
+	dependsOn tasks.named(finalJarTaskName)
+	def jarProvider = tasks.named(finalJarTaskName).flatMap { it.archiveFile }
+	def distDir = file('dist')
+	doLast {
+		distDir.mkdirs()
+		def src = jarProvider.get().asFile
+		def dst = new File(distDir, src.name)
+		dst.bytes = src.bytes
+		logger.lifecycle("Collected ${src.name} -> ${dst.absolutePath}")
+	}
+}
+
+tasks.register('deployMod') {
+	dependsOn tasks.named(finalJarTaskName)
+	def jarProvider = tasks.named(finalJarTaskName).flatMap { it.archiveFile }
+	def targetDir = file('F:/1.21_b/.minecraft/versions/26.2-Fabric/mods')
+	doLast {
+		if (!targetDir.exists()) {
+			logger.lifecycle("Deploy target folder does not exist, skipping: ${targetDir}")
+			return
+		}
+		targetDir.listFiles()?.findAll { it.name.startsWith('blockhighlighter-') && it.name.endsWith('.jar') }?.each { oldJar ->
+			if (!oldJar.delete()) {
+				logger.warn("Could not delete old jar (possibly locked by running Minecraft): ${oldJar.name}")
+			}
+		}
+		def src = jarProvider.get().asFile
+		def dst = new File(targetDir, src.name)
+		dst.bytes = src.bytes
+		logger.lifecycle("Deployed ${src.name} -> ${dst.absolutePath}")
+	}
+}

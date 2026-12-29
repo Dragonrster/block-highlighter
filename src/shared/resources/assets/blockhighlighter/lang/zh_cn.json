@@ -1,0 +1,15 @@
+{
+  "key.category.blockhighlighter.main": "方块高亮 (Block Highlighter)",
+  "key.blockhighlighter.open_menu": "打开方块高亮配置菜单",
+  "key.blockhighlighter.cycle_effect": "快捷切换高亮特效样式",
+  "key.blockhighlighter.toggle": "开关方块高亮总览",
+  "key.blockhighlighter.pin_look": "标记 / 取消标记准星方块坐标",
+  "key.blockhighlighter.track_type": "添加 / 移除准星方块种类高亮",
+  "key.blockhighlighter.toggle_tracers": "开关追踪射线",
+  "key.blockhighlighter.toggle_labels": "开关距离与名称提示",
+  "item.blockhighlighter.marker_wand": "方块高亮标记杖",
+  "item.blockhighlighter.marker_wand.lore1": "右键方块：标记/取消标记该坐标（支持穿墙高亮与服务端同步）",
+  "item.blockhighlighter.marker_wand.lore2": "潜行+右键方块：切换当前选中颜色",
+  "modmenu.nameTranslation.blockhighlighter": "方块高亮 (Block Highlighter)",
+  "modmenu.descriptionTranslation.blockhighlighter": "高亮指定方块或坐标，埋在地下也能穿墙看到。"
+}

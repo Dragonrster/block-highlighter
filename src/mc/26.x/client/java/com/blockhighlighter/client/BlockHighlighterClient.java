@@ -1,0 +1,142 @@
+package com.blockhighlighter.client;
+
+import com.blockhighlighter.BlockHighlighterMod;
+import com.blockhighlighter.network.HighlightPayloads;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+public class BlockHighlighterClient implements ClientModInitializer {
+	private static KeyMapping toggleMasterKey;
+	private static KeyMapping quickPinKey;
+	private static KeyMapping quickTrackTypeKey;
+	private static KeyMapping toggleTracersKey;
+	private static KeyMapping toggleLabelsKey;
+	private static KeyMapping openMenuKey;
+	private static KeyMapping cycleEffectKey;
+
+	private static boolean pendingOpenConfigScreen = false;
+
+	public static void requestOpenConfigScreen() {
+		pendingOpenConfigScreen = true;
+	}
+
+	@Override
+	public void onInitializeClient() {
+		ClientHighlightState state = ClientHighlightState.get();
+		state.init();
+
+		registerKeyMappings();
+		ClientHighlightCommands.register();
+		HighlightRenderer.register();
+
+		ClientPlayNetworking.registerGlobalReceiver(HighlightPayloads.SyncStatePayload.TYPE, (payload, context) ->
+			context.client().execute(() -> state.onServerSync(payload))
+		);
+
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+			client.execute(state::onJoinWorld)
+		);
+
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+			client.execute(state::onDisconnect)
+		);
+
+		ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> state.scanner().onChunkLoad(chunk));
+		ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> state.scanner().onChunkUnload(chunk));
+
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (pendingOpenConfigScreen) {
+				pendingOpenConfigScreen = false;
+				client.gui.setScreen(new BlockHighlighterConfigScreen(client.gui.screen()));
+			}
+			while (openMenuKey.consumeClick()) {
+				client.gui.setScreen(new BlockHighlighterConfigScreen(client.gui.screen()));
+			}
+			while (cycleEffectKey.consumeClick()) {
+				ClientHighlightConfig cfg = state.config();
+				cfg.effectStyle = cfg.effectStyle.next();
+				cfg.save();
+				if (client.player != null) {
+					client.player.sendOverlayMessage(
+						Component.literal("✦ 高亮特效已切换: ")
+							.withStyle(ChatFormatting.GRAY)
+							.append(Component.literal(cfg.effectStyle.displayName()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
+					);
+				}
+			}
+			while (toggleMasterKey.consumeClick()) {
+				state.handleToggleMasterHotkey(client);
+			}
+			while (quickPinKey.consumeClick()) {
+				state.handleQuickPinHotkey(client);
+			}
+			while (quickTrackTypeKey.consumeClick()) {
+				state.handleQuickTrackTypeHotkey(client);
+			}
+			while (toggleTracersKey.consumeClick()) {
+				state.handleToggleTracersHotkey(client);
+			}
+			while (toggleLabelsKey.consumeClick()) {
+				state.handleToggleLabelsHotkey(client);
+			}
+			state.tick(client);
+		});
+	}
+
+	private static void registerKeyMappings() {
+		KeyMapping.Category category = KeyMapping.Category.register(
+			Identifier.fromNamespaceAndPath(BlockHighlighterMod.MOD_ID, "main")
+		);
+
+		openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.open_menu",
+			InputConstants.KEY_O,
+			category
+		));
+
+		cycleEffectKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.cycle_effect",
+			InputConstants.KEY_I,
+			category
+		));
+
+		toggleMasterKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.toggle",
+			InputConstants.KEY_H,
+			category
+		));
+
+		quickPinKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.pin_look",
+			InputConstants.KEY_G,
+			category
+		));
+
+		quickTrackTypeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.track_type",
+			InputConstants.KEY_J,
+			category
+		));
+
+		toggleTracersKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.toggle_tracers",
+			InputConstants.KEY_K,
+			category
+		));
+
+		toggleLabelsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+			"key.blockhighlighter.toggle_labels",
+			InputConstants.KEY_U,
+			category
+		));
+	}
+}
